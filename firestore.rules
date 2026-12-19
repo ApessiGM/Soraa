@@ -1,0 +1,112 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPlaylist(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+             (!('coverKey' in data) || (data.coverKey is string && data.coverKey.size() <= 500)) &&
+             data.trackCount is int && data.trackCount >= 0 && data.trackCount <= 5000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTrackFields(data, userId, trackId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.trackId is string && data.trackId == trackId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 160 &&
+             (!('genre' in data) || (data.genre is string && data.genre.size() <= 80)) &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400 &&
+             (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 1000)) &&
+             data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 1000 &&
+             data.allowDownload is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // User playlists
+    match /users/{userId}/playlists/{playlistId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(playlistId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(playlistId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'trackCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'description', 'coverKey', 'trackCount', 'createdAt', 'updatedAt']) &&
+                       isValidPlaylist(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(playlistId) &&
+                       isValidPlaylist(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'coverKey', 'trackCount', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(playlistId);
+
+      // Tracks inside a playlist
+      match /tracks/{trackId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(playlistId) && isValidId(trackId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         isValidId(trackId) &&
+                         incoming().keys().hasAll(['userId', 'playlistId', 'trackId', 'title', 'artist', 'durationSec', 'streamUrl', 'allowDownload', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'playlistId', 'trackId', 'title', 'artist', 'genre', 'durationSec', 'artworkUrl', 'streamUrl', 'allowDownload', 'createdAt']) &&
+                         incoming().playlistId == playlistId &&
+                         isValidTrackFields(incoming(), userId, trackId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/playlists/$(playlistId));
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(playlistId) && isValidId(trackId);
+      }
+    }
+
+    // User liked tracks
+    match /users/{userId}/likedTracks/{trackId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(trackId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(trackId) &&
+                       incoming().keys().hasAll(['userId', 'trackId', 'title', 'artist', 'durationSec', 'streamUrl', 'allowDownload', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'trackId', 'title', 'artist', 'genre', 'durationSec', 'artworkUrl', 'streamUrl', 'allowDownload', 'createdAt']) &&
+                       isValidTrackFields(incoming(), userId, trackId);
+
+      allow update: if false;
+
+      allow delete: if isOwner(userId) && isValidId(trackId);
+    }
+  }
+}

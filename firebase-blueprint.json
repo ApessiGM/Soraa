@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "Playlist": {
+      "title": "Playlist",
+      "description": "A user-created music playlist stored privately under the owner's account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display title of the playlist (1 to 80 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional playlist description (0 to 300 chars)."
+        },
+        "coverKey": {
+          "type": "string",
+          "description": "Optional artwork URL or preset cover identifier (0 to 500 chars)."
+        },
+        "trackCount": {
+          "type": "integer",
+          "description": "Number of tracks stored in the playlist."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on each update."
+        }
+      },
+      "required": ["userId", "name", "trackCount", "createdAt", "updatedAt"]
+    },
+    "PlaylistTrack": {
+      "title": "PlaylistTrack",
+      "description": "A track entry belonging to a specific user playlist.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "playlistId": {
+          "type": "string",
+          "description": "Parent playlist document ID."
+        },
+        "trackId": {
+          "type": "string",
+          "description": "External catalog track ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Artist display name."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Optional genre label."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Track length in seconds."
+        },
+        "artworkUrl": {
+          "type": "string",
+          "description": "Optional artwork HTTPS URL."
+        },
+        "streamUrl": {
+          "type": "string",
+          "description": "Audio stream HTTPS URL."
+        },
+        "allowDownload": {
+          "type": "boolean",
+          "description": "Whether the track can be downloaded for offline playback."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when added."
+        }
+      },
+      "required": ["userId", "playlistId", "trackId", "title", "artist", "durationSec", "streamUrl", "allowDownload", "createdAt"]
+    },
+    "LikedTrack": {
+      "title": "LikedTrack",
+      "description": "A track liked by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "trackId": {
+          "type": "string",
+          "description": "External catalog track ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Artist display name."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Optional genre label."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Track length in seconds."
+        },
+        "artworkUrl": {
+          "type": "string",
+          "description": "Optional artwork HTTPS URL."
+        },
+        "streamUrl": {
+          "type": "string",
+          "description": "Audio stream HTTPS URL."
+        },
+        "allowDownload": {
+          "type": "boolean",
+          "description": "Whether the track can be downloaded for offline playback."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when liked."
+        }
+      },
+      "required": ["userId", "trackId", "title", "artist", "durationSec", "streamUrl", "allowDownload", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "Private user playlists."
+    },
+    "/users/{userId}/playlists/{playlistId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/PlaylistTrack" },
+      "description": "Tracks saved inside a user playlist."
+    },
+    "/users/{userId}/likedTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/LikedTrack" },
+      "description": "Tracks liked by the authenticated user."
+    }
+  }
+}

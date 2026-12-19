@@ -1,0 +1,6 @@
+{
+  "name": "Sonora",
+  "description": "Darmowa aplikacja do słuchania i pobierania muzyki, wyszukiwania utworów oraz tworzenia własnych playlist.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
