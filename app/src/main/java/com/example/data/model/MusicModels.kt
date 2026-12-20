@@ -2,13 +2,8 @@ package com.example.data.model
 
 import androidx.annotation.Keep
 import androidx.compose.ui.graphics.Color
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
 
 @Keep
-@IgnoreExtraProperties
 data class Track(
     val trackId: String = "",
     val title: String = "",
@@ -22,26 +17,24 @@ data class Track(
     val localFilePath: String? = null,
 ) {
     val safeId: String
-        get() = sanitizeFirestoreId(trackId)
+        get() = sanitizeId(trackId)
 }
 
 @Keep
-@IgnoreExtraProperties
 data class Playlist(
-    @DocumentId val id: String = "",
+    val id: String = "",
     val userId: String = "",
     val name: String = "",
     val description: String = "",
     val coverKey: String = "default",
     val trackCount: Long = 0L,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val createdAt: Long? = null,
+    val updatedAt: Long? = null,
 )
 
 @Keep
-@IgnoreExtraProperties
 data class PlaylistTrackRecord(
-    @DocumentId val id: String = "",
+    val id: String = "",
     val userId: String = "",
     val playlistId: String = "",
     val trackId: String = "",
@@ -52,7 +45,7 @@ data class PlaylistTrackRecord(
     val artworkUrl: String = "",
     val streamUrl: String = "",
     val allowDownload: Boolean = true,
-    @ServerTimestamp val createdAt: Timestamp? = null,
+    val createdAt: Long? = null,
 ) {
     fun toTrack(): Track = Track(
         trackId = trackId,
@@ -67,9 +60,8 @@ data class PlaylistTrackRecord(
 }
 
 @Keep
-@IgnoreExtraProperties
 data class LikedTrackRecord(
-    @DocumentId val id: String = "",
+    val id: String = "",
     val userId: String = "",
     val trackId: String = "",
     val title: String = "",
@@ -79,7 +71,7 @@ data class LikedTrackRecord(
     val artworkUrl: String = "",
     val streamUrl: String = "",
     val allowDownload: Boolean = true,
-    @ServerTimestamp val createdAt: Timestamp? = null,
+    val createdAt: Long? = null,
 ) {
     fun toTrack(): Track = Track(
         trackId = trackId,
@@ -119,7 +111,7 @@ enum class LibraryFilter {
     LIKED,
 }
 
-fun sanitizeFirestoreId(raw: String): String {
+fun sanitizeId(raw: String): String {
     val cleaned = raw.replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
     return if (cleaned.isBlank()) "track_unknown" else cleaned.take(120)
 }

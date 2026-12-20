@@ -3,22 +3,6 @@
     <string name="nav_home">Główna</string>
     <string name="nav_search">Szukaj</string>
     <string name="nav_library">Biblioteka</string>
-    <string name="auth_headline">Muzyka bez granic.\nZa darmo, zawsze przy Tobie.</string>
-    <string name="auth_subtitle">Odkrywaj tysiące niezależnych utworów, twórz własne playlisty i pobieraj muzykę do słuchania offline.</string>
-    <string name="auth_email_label">E-mail</string>
-    <string name="auth_password_label">Hasło</string>
-    <string name="auth_create_account">Utwórz konto</string>
-    <string name="auth_sign_in">Zaloguj się</string>
-    <string name="auth_has_account">Masz już konto? Zaloguj się</string>
-    <string name="auth_no_account">Nie masz konta? Utwórz je</string>
-    <string name="auth_error_credentials_required">Wpisz adres e-mail i hasło.</string>
-    <string name="auth_error_weak_password">Hasło musi mieć co najmniej 6 znaków.</string>
-    <string name="auth_error_account_exists">Konto z tym adresem e-mail już istnieje. Zaloguj się.</string>
-    <string name="auth_error_invalid_credentials">Nieprawidłowy e-mail lub hasło.</string>
-    <string name="auth_error_network">Brak połączenia z internetem. Spróbuj ponownie.</string>
-    <string name="auth_error_generic">Nie udało się zalogować. Spróbuj ponownie.</string>
-    <string name="firebase_config_missing">Brakuje konfiguracji Firebase. Dodaj plik google-services.json dla tej aplikacji, aby włączyć konta i synchronizację.</string>
-    <string name="auth_footer_note">Synchronizacja playlist i polubionych utworów w chmurze</string>
     <string name="home_greeting_morning">Dzień dobry</string>
     <string name="home_greeting_afternoon">Miłego słuchania</string>
     <string name="home_greeting_evening">Dobry wieczór</string>
@@ -49,7 +33,6 @@
     <string name="action_remove_download">Usuń pobrany plik</string>
     <string name="action_add_to_playlist">Dodaj do playlisty</string>
     <string name="action_delete_playlist">Usuń playlistę</string>
-    <string name="action_sign_out">Wyloguj się</string>
     <string name="action_retry">Spróbuj ponownie</string>
     <string name="action_cancel">Anuluj</string>
     <string name="action_create">Utwórz</string>
@@ -83,5 +66,4 @@
     <string name="cd_close_player">Zamknij odtwarzacz</string>
     <string name="cd_clear_search">Wyczyść wyszukiwanie</string>
     <string name="cd_queue">Kolejka odtwarzania</string>
-    <string name="cd_account">Konto użytkownika</string>
 </resources>
