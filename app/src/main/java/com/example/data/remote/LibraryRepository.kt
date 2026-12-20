@@ -36,7 +36,7 @@ class LibraryRepository(private val db: FirebaseFirestore) {
     private fun requireUserId(): String {
         val uid = auth.currentUser?.uid
         if (uid.isNullOrBlank()) {
-            throw IllegalStateException("Użytkownik musi być zalogowany przez Google, aby korzystać z biblioteki.")
+            throw IllegalStateException("Użytkownik musi być zalogowany, aby korzystać z biblioteki.")
         }
         return uid
     }
