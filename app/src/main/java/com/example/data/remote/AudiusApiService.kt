@@ -4,6 +4,7 @@ import com.example.data.model.Track
 import com.squareup.moshi.Json
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -27,7 +28,7 @@ data class AudiusTrackDto(
     val artwork: Map<String, String>? = null,
     val user: AudiusUserDto? = null,
 ) {
-    fun toTrack(): Track? {
+    fun toTrack(streamBaseUrl: String = "https://api.audius.co"): Track? {
         if (id.isBlank() || title.isBlank() || isStreamGated) return null
         val art = artwork?.get("480x480")
             ?: artwork?.get("1000x1000")
@@ -42,7 +43,7 @@ data class AudiusTrackDto(
             genre = (genre ?: "").trim().take(75),
             durationSec = duration.coerceIn(0, 86400),
             artworkUrl = art.take(990),
-            streamUrl = "https://api.audius.co/v1/tracks/$id/stream?app_name=Sonora",
+            streamUrl = "${streamBaseUrl.trimEnd('/')}/v1/tracks/$id/stream?app_name=Sonora",
             allowDownload = true,
             playCount = playCount,
         )
@@ -89,29 +90,55 @@ class MusicCatalogRepository {
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
-    private val api: AudiusApiService = Retrofit.Builder()
-        .baseUrl("https://api.audius.co/")
-        .client(okHttpClient)
-        .addConverterFactory(MoshiConverterFactory.create(moshi))
-        .build()
-        .create(AudiusApiService::class.java)
+    private val apis = listOf(
+        "https://api.audius.co/",
+        "https://discoveryprovider.audius.co/",
+    ).map { baseUrl ->
+        baseUrl to Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(okHttpClient)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(AudiusApiService::class.java)
+    }
 
     suspend fun getTrending(genre: String? = null, limit: Int = 20): Result<List<Track>> {
-        return runCatching {
-            api.getTrendingTracks(genre = genre, limit = limit)
-                .data
-                .mapNotNull { it.toTrack() }
+        var lastError: Throwable? = null
+        apis.forEach { (baseUrl, api) ->
+            try {
+                val tracks = api.getTrendingTracks(genre = genre, limit = limit.coerceIn(1, 100))
+                    .data
+                    .mapNotNull { it.toTrack(baseUrl) }
+                if (tracks.isNotEmpty()) return Result.success(tracks)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                lastError = error
+            }
         }
+        return Result.failure(
+            lastError ?: IllegalStateException("Katalog muzyki nie zwrócił żadnych dostępnych utworów.")
+        )
     }
 
     suspend fun search(query: String, limit: Int = 25): Result<List<Track>> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return Result.success(emptyList())
-        return runCatching {
-            api.searchTracks(query = trimmed, limit = limit)
-                .data
-                .mapNotNull { it.toTrack() }
+        var lastError: Throwable? = null
+        apis.forEach { (baseUrl, api) ->
+            try {
+                val tracks = api.searchTracks(query = trimmed, limit = limit.coerceIn(1, 100))
+                    .data
+                    .mapNotNull { it.toTrack(baseUrl) }
+                if (tracks.isNotEmpty()) return Result.success(tracks)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                lastError = error
+            }
         }
+        lastError?.let { return Result.failure(it) }
+        return Result.success(emptyList())
     }
 
     fun getOkHttpClient(): OkHttpClient = okHttpClient

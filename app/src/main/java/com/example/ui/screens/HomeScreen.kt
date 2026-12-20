@@ -21,28 +21,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,16 +60,11 @@ import com.example.ui.theme.CoralSignal
 import com.example.ui.theme.MistText
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SubtleDivider
 import com.example.ui.theme.SurfaceElevated2
-import com.example.ui.theme.SurfaceElevated3
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
-    userDisplayName: String?,
-    userEmail: String?,
-    userPhotoUrl: String?,
     trendingState: UiState<List<Track>>,
     electronicState: UiState<List<Track>>,
     hipHopState: UiState<List<Track>>,
@@ -96,10 +82,7 @@ fun HomeScreen(
     onMoreClick: (Track) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onRetryCatalog: () -> Unit,
-    onSignOut: () -> Unit,
 ) {
-    var showAccountMenu by remember { mutableStateOf(false) }
-
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 5..11 -> R.string.home_greeting_morning
@@ -130,97 +113,21 @@ fun HomeScreen(
         contentPadding = PaddingValues(top = 14.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        // Header with greeting + user avatar menu
+        // Header with greeting
         item {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(greeting),
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MistText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (!userDisplayName.isNullOrBlank()) {
-                        Text(
-                            text = userDisplayName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SecondaryText,
-                        )
-                    }
-                }
-
-                Box {
-                    IconButton(
-                        onClick = { showAccountMenu = true },
-                        modifier = Modifier.testTag("account_menu_button"),
-                    ) {
-                        if (!userPhotoUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = userPhotoUrl,
-                                contentDescription = stringResource(R.string.cd_account),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape),
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(SurfaceElevated3),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AccountCircle,
-                                    contentDescription = stringResource(R.string.cd_account),
-                                    tint = MistText,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = showAccountMenu,
-                        onDismissRequest = { showAccountMenu = false },
-                        containerColor = SurfaceElevated2,
-                    ) {
-                        if (!userEmail.isNullOrBlank()) {
-                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                                Text(
-                                    text = userDisplayName ?: "Konto użytkownika",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MistText,
-                                )
-                                Text(
-                                    text = userEmail,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = SecondaryText,
-                                )
-                            }
-                            HorizontalDivider(color = SubtleDivider)
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_sign_out), color = MistText) },
-                            leadingIcon = {
-                                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = CoralSignal)
-                            },
-                            onClick = {
-                                showAccountMenu = false
-                                onSignOut()
-                            },
-                            modifier = Modifier.testTag("sign_out_menu_item"),
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(greeting),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MistText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 

@@ -6,16 +6,16 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.DownloadEntity
 import com.example.data.local.DownloadRepository
+import com.example.data.local.LocalLibraryRepository
 import com.example.data.model.GenreCategory
 import com.example.data.model.LikedTrackRecord
 import com.example.data.model.Playlist
 import com.example.data.model.PlaylistTrackRecord
 import com.example.data.model.Track
 import com.example.data.model.UiState
-import com.example.data.model.sanitizeFirestoreId
+import com.example.data.model.sanitizeId
 import com.example.data.player.PlayerState
 import com.example.data.player.SonoraAudioPlayer
-import com.example.data.remote.LibraryRepository
 import com.example.data.remote.MusicCatalogRepository
 import com.example.data.remote.SpotifyLinkImporter
 import com.example.ui.theme.GenreAmbient
@@ -26,7 +26,6 @@ import com.example.ui.theme.GenreHouse
 import com.example.ui.theme.GenreIndie
 import com.example.ui.theme.GenrePop
 import com.example.ui.theme.GenreRock
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -66,7 +65,7 @@ class SonoraViewModel(
     appContext: Context,
     val currentUserId: String,
     private val catalogRepository: MusicCatalogRepository,
-    private val libraryRepository: LibraryRepository,
+    private val libraryRepository: LocalLibraryRepository,
     private val downloadRepository: DownloadRepository,
     private val spotifyImporter: SpotifyLinkImporter,
 ) : ViewModel() {
@@ -118,11 +117,8 @@ class SonoraViewModel(
         .observePlaylists(currentUserId)
         .map<List<Playlist>, UiState<List<Playlist>>> { UiState.Success(it) }
         .catch { error ->
-            val fsError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (fsError == null && error is CancellationException) throw error
-            emit(UiState.Error((fsError ?: error).localizedMessage ?: "Nie udało się pobrać playlist."))
+            if (error is CancellationException) throw error
+            emit(UiState.Error(error.localizedMessage ?: "Nie udało się pobrać playlist."))
         }
         .stateIn(
             scope = viewModelScope,
@@ -134,11 +130,8 @@ class SonoraViewModel(
         .observeLikedTracks(currentUserId)
         .map<List<LikedTrackRecord>, UiState<List<LikedTrackRecord>>> { UiState.Success(it) }
         .catch { error ->
-            val fsError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (fsError == null && error is CancellationException) throw error
-            emit(UiState.Error((fsError ?: error).localizedMessage ?: "Nie udało się pobrać polubionych."))
+            if (error is CancellationException) throw error
+            emit(UiState.Error(error.localizedMessage ?: "Nie udało się pobrać polubionych."))
         }
         .stateIn(
             scope = viewModelScope,
@@ -149,7 +142,7 @@ class SonoraViewModel(
     val likedTrackIds: StateFlow<Set<String>> = likedRecordsState
         .map { state ->
             when (state) {
-                is UiState.Success -> state.data.map { sanitizeFirestoreId(it.trackId) }.toSet()
+                is UiState.Success -> state.data.map { sanitizeId(it.trackId) }.toSet()
                 else -> emptySet()
             }
         }
@@ -175,7 +168,9 @@ class SonoraViewModel(
             catalogRepository.getTrending(genre = null, limit = 18)
                 .onSuccess { _trendingState.value = UiState.Success(it) }
                 .onFailure {
-                    _trendingState.value = UiState.Error("Brak połączenia z katalogiem muzyki.")
+                    _trendingState.value = UiState.Error(
+                        "Katalog nie zwrócił dostępnych utworów. Sprawdź połączenie z internetem i spróbuj ponownie."
+                    )
                 }
         }
         viewModelScope.launch {
@@ -259,11 +254,8 @@ class SonoraViewModel(
             libraryRepository.observePlaylistTracks(currentUserId, playlistId)
                 .map<List<PlaylistTrackRecord>, UiState<List<PlaylistTrackRecord>>> { UiState.Success(it) }
                 .catch { error ->
-                    val fsError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (fsError == null && error is CancellationException) throw error
-                    emit(UiState.Error((fsError ?: error).localizedMessage ?: "Nie udało się wczytać utworów playlisty."))
+                    if (error is CancellationException) throw error
+                    emit(UiState.Error(error.localizedMessage ?: "Nie udało się wczytać utworów playlisty."))
                 }
                 .stateIn(
                     scope = viewModelScope,
@@ -328,9 +320,8 @@ class SonoraViewModel(
     }
 
     fun toggleLike(track: Track) {
-        val currentlyLiked = likedTrackIds.value.contains(track.safeId)
         viewModelScope.launch {
-            libraryRepository.toggleLike(track, currentlyLiked)
+            libraryRepository.toggleLike(track)
                 .onSuccess { nowLiked ->
                     showMessage(if (nowLiked) "Dodano do polubionych" else "Usunięto z polubionych")
                 }
@@ -397,7 +388,7 @@ class SonoraViewModel(
 
             if (matchResult.matchedTracks.isEmpty()) {
                 _importUiState.value = SpotifyImportUiState.Error(
-                    "Znaleziono ${matchResult.totalInLink} utworów w linku, ale żaden nie jest dostępny w darmowym katalogu."
+                    "Nie znaleziono pasujących utworów w otwartym katalogu. Spotify zawiera też utwory, których ta aplikacja nie może odtwarzać."
                 )
                 return@launch
             }
@@ -454,7 +445,7 @@ class SonoraViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val appCtx = context.applicationContext
             val catalog = MusicCatalogRepository()
-            val library = LibraryRepository(appCtx)
+            val library = LocalLibraryRepository(appCtx)
             val downloads = DownloadRepository(appCtx, catalog.getOkHttpClient())
             val importer = SpotifyLinkImporter(catalog.getOkHttpClient(), catalog)
             return SonoraViewModel(

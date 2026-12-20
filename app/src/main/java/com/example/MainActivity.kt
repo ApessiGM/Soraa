@@ -39,13 +39,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,9 +64,6 @@ import androidx.navigation.navArgument
 import com.example.data.model.Track
 import com.example.data.model.UiState
 import com.example.ui.SonoraViewModel
-import com.example.ui.auth.AuthScreen
-import com.example.ui.auth.FirebaseConfigurationRequiredScreen
-import com.example.ui.auth.performSignOut
 import com.example.ui.components.AddToPlaylistSheet
 import com.example.ui.components.CreatePlaylistDialog
 import com.example.ui.components.ImportSpotifyDialog
@@ -89,10 +83,6 @@ import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SonoraTheme
 import com.example.ui.theme.SurfaceElevated1
 import com.example.ui.theme.SurfaceElevated3
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_SEARCH = "search"
@@ -111,57 +101,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val firebaseConfigured = FirebaseApp.getApps(this).isNotEmpty()
         setContent {
             SonoraTheme {
-                if (firebaseConfigured) {
-                    SonoraRoot()
-                } else {
-                    FirebaseConfigurationRequiredScreen()
-                }
+                SonoraMainApp()
             }
         }
     }
 }
 
 @Composable
-private fun SonoraRoot() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
-    }
-
-    val user = currentUser
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
-    } else {
-        key(user.uid) {
-            SonoraMainApp(
-                userId = user.uid,
-                userDisplayName = user.displayName,
-                userEmail = user.email,
-                userPhotoUrl = user.photoUrl?.toString(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SonoraMainApp(
-    userId: String,
-    userDisplayName: String?,
-    userEmail: String?,
-    userPhotoUrl: String?,
-) {
-    val scope = rememberCoroutineScope()
-
+private fun SonoraMainApp() {
+    val context = LocalContext.current
+    val userId = "local-user"
     val vm: SonoraViewModel = viewModel(
         key = userId,
-        factory = SonoraViewModel.Factory(LocalContext.current, userId),
+        factory = SonoraViewModel.Factory(context, userId),
     )
 
     val trendingState by vm.trendingState.collectAsStateWithLifecycle()
@@ -328,9 +282,6 @@ private fun SonoraMainApp(
                     ) {
                         composable(ROUTE_HOME) {
                             HomeScreen(
-                                userDisplayName = userDisplayName,
-                                userEmail = userEmail,
-                                userPhotoUrl = userPhotoUrl,
                                 trendingState = trendingState,
                                 electronicState = electronicState,
                                 hipHopState = hipHopState,
@@ -351,10 +302,6 @@ private fun SonoraMainApp(
                                 onMoreClick = { track -> trackForOptions = track to null },
                                 onOpenPlaylist = { id -> navController.navigate("playlist/$id") },
                                 onRetryCatalog = vm::loadHomeCatalog,
-                                onSignOut = {
-                                    vm.player.releasePlayer()
-                                    performSignOut(scope)
-                                },
                             )
                         }
 

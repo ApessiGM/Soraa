@@ -36,6 +36,49 @@ data class SpotifyMatchResult(
     val unmatchedCount: Int,
 )
 
+internal object CatalogTrackMatcher {
+    fun score(targetTitle: String, targetArtist: String, candidate: Track): Int? {
+        val title = normalize(targetTitle)
+        val candidateTitle = normalize(candidate.title)
+        if (title.isBlank() || candidateTitle.isBlank()) return null
+
+        val titleScore = when {
+            candidateTitle == title -> 10
+            title.length >= 3 && candidateTitle.contains(title) -> 8
+            else -> (tokenOverlap(title, candidateTitle) * 6).toInt()
+        }
+        if (titleScore < 4) return null
+
+        val artist = normalize(targetArtist)
+        val candidateArtist = normalize(candidate.artist)
+        val artistScore = when {
+            artist.isBlank() || candidateArtist.isBlank() -> 0
+            candidateArtist == artist -> 5
+            candidateArtist.contains(artist) || artist.contains(candidateArtist) -> 4
+            tokenOverlap(artist, candidateArtist) >= 0.5 -> 3
+            else -> -5
+        }
+        val score = titleScore + artistScore
+        val minimumScore = if (artist.isBlank()) 5 else 8
+        return score.takeIf { it >= minimumScore }
+    }
+
+    private fun tokenOverlap(first: String, second: String): Double {
+        val firstTokens = first.split(" ").filter { it.length >= 2 }.toSet()
+        val secondTokens = second.split(" ").filter { it.length >= 2 }.toSet()
+        if (firstTokens.isEmpty()) return 0.0
+        return firstTokens.intersect(secondTokens).size.toDouble() / firstTokens.size
+    }
+
+    private fun normalize(text: String): String = text
+        .lowercase(Locale.ROOT)
+        .replace("\u00A0", " ")
+        .replace(Regex("""\([^)]*\)|\[[^\]]*]"""), " ")
+        .replace(Regex("""[^a-z0-9\p{L}\s]"""), " ")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+}
+
 class SpotifyLinkImporter(
     private val okHttpClient: OkHttpClient,
     private val catalogRepository: MusicCatalogRepository,
@@ -112,7 +155,7 @@ class SpotifyLinkImporter(
 
     suspend fun matchWithCatalog(
         metadata: SpotifyLinkMetadata,
-        maxTracks: Int = 35,
+        maxTracks: Int = 100,
         onProgress: (current: Int, total: Int, matched: Int, currentTitle: String) -> Unit,
     ): SpotifyMatchResult {
         val limited = metadata.tracks.take(maxTracks)
@@ -147,67 +190,27 @@ class SpotifyLinkImporter(
             coverUrl = metadata.coverUrl.take(500),
             totalInLink = metadata.tracks.size,
             matchedTracks = matched,
-            unmatchedCount = (limited.size - matched.size).coerceAtLeast(0),
+            unmatchedCount = (metadata.tracks.size - matched.size).coerceAtLeast(0),
         )
     }
 
     private suspend fun findBestMatch(title: String, artist: String): Track? {
-        val fullQuery = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" ")
-        val firstPass = catalogRepository.search(fullQuery, limit = 8).getOrNull().orEmpty()
-        val bestFromFirst = pickBestCandidate(firstPass, title, artist)
-        if (bestFromFirst != null) return bestFromFirst
-
-        if (artist.isNotBlank()) {
-            val secondPass = catalogRepository.search(title, limit = 8).getOrNull().orEmpty()
-            val bestFromSecond = pickBestCandidate(secondPass, title, artist)
-            if (bestFromSecond != null) return bestFromSecond
-            return secondPass.firstOrNull()
-        }
-        return firstPass.firstOrNull()
-    }
-
-    private fun pickBestCandidate(
-        candidates: List<Track>,
-        targetTitle: String,
-        targetArtist: String,
-    ): Track? {
-        if (candidates.isEmpty()) return null
-        val tNorm = normalize(targetTitle)
-        val aNorm = normalize(targetArtist)
-
-        val scored = candidates.map { candidate ->
-            val ct = normalize(candidate.title)
-            val ca = normalize(candidate.artist)
-            var score = 0
-            if (ct == tNorm && tNorm.isNotEmpty()) score += 10
-            else if (tNorm.length >= 3 && ct.contains(tNorm)) score += 6
-            else {
-                val targetWords = tNorm.split(" ").filter { it.length >= 3 }
-                score += targetWords.count { ct.contains(it) } * 2
-            }
-
-            if (aNorm.isNotEmpty()) {
-                if (ca.contains(aNorm) || aNorm.contains(ca)) score += 5
-                else {
-                    val artistWords = aNorm.split(" ").filter { it.length >= 3 }
-                    score += artistWords.count { ca.contains(it) }
+        val queries = listOf(
+            listOf(title, artist).filter { it.isNotBlank() }.joinToString(" "),
+            title,
+        ).distinct()
+        queries.forEach { query ->
+            val candidates = catalogRepository.search(query, limit = 25).getOrNull().orEmpty()
+            val bestMatch = candidates
+                .distinctBy { it.trackId }
+                .mapNotNull { candidate ->
+                    CatalogTrackMatcher.score(title, artist, candidate)?.let { candidate to it }
                 }
-            }
-            candidate to score
+                .maxByOrNull { it.second }
+                ?.first
+            if (bestMatch != null) return bestMatch
         }
-
-        val best = scored.maxByOrNull { it.second } ?: return null
-        return if (best.second >= 2) best.first else candidates.firstOrNull()
-    }
-
-    private fun normalize(text: String): String {
-        return text
-            .lowercase(Locale.ROOT)
-            .replace("\u00A0", " ")
-            .replace(Regex("""\([^)]*\)|\[[^\]]*]"""), " ")
-            .replace(Regex("""[^a-z0-9\p{L}\s]"""), " ")
-            .replace(Regex("""\s+"""), " ")
-            .trim()
+        return null
     }
 
     private fun extractEntity(input: String): Pair<String, String>? {
