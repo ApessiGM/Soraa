@@ -196,7 +196,7 @@ fun HomeScreen(
                         if (!userEmail.isNullOrBlank()) {
                             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                                 Text(
-                                    text = userDisplayName ?: "Konto Google",
+                                    text = userDisplayName ?: "Konto użytkownika",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MistText,
                                 )

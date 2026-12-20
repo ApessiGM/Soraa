@@ -55,7 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -69,6 +68,7 @@ import com.example.data.model.Track
 import com.example.data.model.UiState
 import com.example.ui.SonoraViewModel
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.FirebaseConfigurationRequiredScreen
 import com.example.ui.auth.performSignOut
 import com.example.ui.components.AddToPlaylistSheet
 import com.example.ui.components.CreatePlaylistDialog
@@ -90,6 +90,7 @@ import com.example.ui.theme.SonoraTheme
 import com.example.ui.theme.SurfaceElevated1
 import com.example.ui.theme.SurfaceElevated3
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
@@ -110,9 +111,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val firebaseConfigured = FirebaseApp.getApps(this).isNotEmpty()
         setContent {
             SonoraTheme {
-                SonoraRoot()
+                if (firebaseConfigured) {
+                    SonoraRoot()
+                } else {
+                    FirebaseConfigurationRequiredScreen()
+                }
             }
         }
     }
@@ -151,13 +157,11 @@ private fun SonoraMainApp(
     userEmail: String?,
     userPhotoUrl: String?,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val vm: SonoraViewModel = viewModel(
         key = userId,
-        factory = SonoraViewModel.Factory(context, userId),
+        factory = SonoraViewModel.Factory(LocalContext.current, userId),
     )
 
     val trendingState by vm.trendingState.collectAsStateWithLifecycle()
@@ -349,7 +353,7 @@ private fun SonoraMainApp(
                                 onRetryCatalog = vm::loadHomeCatalog,
                                 onSignOut = {
                                     vm.player.releasePlayer()
-                                    performSignOut(credentialManager, scope)
+                                    performSignOut(scope)
                                 },
                             )
                         }
