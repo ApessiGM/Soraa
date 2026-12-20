@@ -168,7 +168,9 @@ class SonoraViewModel(
             catalogRepository.getTrending(genre = null, limit = 18)
                 .onSuccess { _trendingState.value = UiState.Success(it) }
                 .onFailure {
-                    _trendingState.value = UiState.Error("Brak połączenia z katalogiem muzyki.")
+                    _trendingState.value = UiState.Error(
+                        "Katalog nie zwrócił dostępnych utworów. Sprawdź połączenie z internetem i spróbuj ponownie."
+                    )
                 }
         }
         viewModelScope.launch {
@@ -386,7 +388,7 @@ class SonoraViewModel(
 
             if (matchResult.matchedTracks.isEmpty()) {
                 _importUiState.value = SpotifyImportUiState.Error(
-                    "Znaleziono ${matchResult.totalInLink} utworów w linku, ale żaden nie jest dostępny w darmowym katalogu."
+                    "Nie znaleziono pasujących utworów w otwartym katalogu. Spotify zawiera też utwory, których ta aplikacja nie może odtwarzać."
                 )
                 return@launch
             }

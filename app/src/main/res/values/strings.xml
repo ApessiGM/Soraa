@@ -40,7 +40,7 @@
     <string name="action_import_spotify">Importuj ze Spotify</string>
     <string name="action_import">Importuj</string>
     <string name="import_dialog_title">Importuj z linku Spotify</string>
-    <string name="import_dialog_hint">Wklej publiczny link do playlisty, albumu lub utworu ze Spotify. Sonora odczyta listę i wyszuka pasujące utwory w darmowym katalogu.</string>
+    <string name="import_dialog_hint">Wklej publiczny link do playlisty, albumu lub utworu ze Spotify. Sonora wyszuka pasujące utwory w otwartym katalogu muzyki.</string>
     <string name="import_url_label">Link Spotify</string>
     <string name="import_url_placeholder">https://open.spotify.com/playlist/...</string>
     <string name="import_open_playlist">Otwórz playlistę</string>
